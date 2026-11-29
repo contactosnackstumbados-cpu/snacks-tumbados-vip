@@ -1,0 +1,1469 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Snacks Tumbados — Tarjeta VIP</title>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg-main: #090909;
+      --bg-card: #141414;
+      --bg-elevated: #1c1c1c;
+      --red: #c0392b;
+      --orange: #e67e22;
+      --gold: #f1c40f;
+      --green: #27ae60;
+      --text-main: #f5f5f5;
+      --text-muted: #9e9e9e;
+      --border: rgba(255, 255, 255, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background-color: var(--bg-main);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    /* PANTALLA DE INGRESO POR WHATSAPP */
+    .unlock-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      max-width: 480px;
+      margin: 0 auto;
+      background:
+        radial-gradient(circle at 50% 25%, rgba(192, 57, 43, 0.36), transparent 58%),
+        radial-gradient(circle at 50% 75%, rgba(241, 196, 15, 0.12), transparent 50%),
+        #070707;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 28px 22px;
+      text-align: center;
+      transition: opacity 0.55s ease, transform 0.55s ease, visibility 0.55s ease;
+    }
+
+    .unlock-screen.unlocked {
+      opacity: 0;
+      transform: scale(1.06);
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .unlock-ring {
+      width: 104px;
+      height: 104px;
+      border-radius: 26px;
+      padding: 4px;
+      background: linear-gradient(135deg, var(--gold), var(--orange), var(--red));
+      box-shadow: 0 0 34px rgba(241, 196, 15, 0.28);
+      margin-bottom: 16px;
+    }
+
+    .unlock-logo-wrap {
+      width: 100%;
+      height: 100%;
+      border-radius: 22px;
+      overflow: hidden;
+      background: #111;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .unlock-logo-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .img-fallback {
+      font-size: 26px;
+      font-weight: 900;
+      color: var(--gold);
+      letter-spacing: 1px;
+    }
+
+    .unlock-kicker {
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--orange);
+      margin-bottom: 4px;
+    }
+
+    .unlock-title {
+      font-size: 23px;
+      font-weight: 900;
+      letter-spacing: 0.6px;
+      line-height: 1.15;
+      margin-bottom: 4px;
+    }
+
+    .unlock-sub {
+      font-size: 13px;
+      color: var(--gold);
+      font-weight: 700;
+      margin-bottom: 14px;
+    }
+
+    .login-box {
+      width: 100%;
+      max-width: 310px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .vip-input {
+      width: 100%;
+      padding: 13px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: #121212;
+      color: var(--text-main);
+      font-size: 14px;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .vip-input:focus {
+      outline: none;
+      border-color: var(--gold);
+    }
+
+    .unlock-btn {
+      width: 100%;
+      max-width: 310px;
+      padding: 15px 18px;
+      border-radius: 14px;
+      border: 1.5px solid rgba(241, 196, 15, 0.7);
+      background: linear-gradient(90deg, var(--red), var(--orange));
+      color: #fff;
+      font-size: 14px;
+      font-weight: 900;
+      letter-spacing: 0.7px;
+      cursor: pointer;
+      box-shadow: 0 10px 28px rgba(192, 57, 43, 0.45);
+    }
+
+    .staff-direct-link {
+      margin-top: 18px;
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 700;
+      text-decoration: underline;
+      cursor: pointer;
+    }
+
+    /* APLICACIÓN PRINCIPAL */
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      max-width: 480px;
+      margin: 0 auto;
+      background:
+        radial-gradient(circle at 50% -10%, rgba(192, 57, 43, 0.28), transparent 55%),
+        radial-gradient(circle at 90% 25%, rgba(241, 196, 15, 0.07), transparent 40%),
+        var(--bg-main);
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 0.45s ease 0.15s, transform 0.45s ease 0.15s;
+    }
+
+    .app.revealed {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(10, 10, 10, 0.85);
+      backdrop-filter: blur(8px);
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-badge {
+      width: 40px;
+      height: 40px;
+      border-radius: 11px;
+      overflow: hidden;
+      border: 1.5px solid rgba(241, 196, 15, 0.5);
+      background: #141414;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .brand-badge img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .brand-title {
+      font-size: 15px;
+      font-weight: 900;
+      letter-spacing: 0.6px;
+      line-height: 1.15;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--gold);
+      font-weight: 700;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    .staff-btn {
+      background: var(--bg-elevated);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 9px;
+      font-size: 10px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .view {
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+      min-height: 100%;
+    }
+
+    .view.active {
+      display: flex;
+    }
+
+    #view-vip.active {
+      justify-content: space-between;
+    }
+
+    .vip-card {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(150deg, #1f1110 0%, #131313 55%, #1e150b 100%);
+      border: 1px solid rgba(241, 196, 15, 0.35);
+      border-radius: 18px;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      text-align: center;
+    }
+
+    .streak-header {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .streak-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1.1px;
+      color: var(--orange);
+      font-weight: 800;
+    }
+
+    /* LLAMA EVOLUTIVA */
+    .flame-stage {
+      position: relative;
+      width: 116px;
+      height: 116px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      margin: 2px 0;
+    }
+
+    .flame-halo {
+      position: absolute;
+      width: 88px;
+      height: 88px;
+      border-radius: 50%;
+      filter: blur(18px);
+      opacity: 0.25;
+      transition: all 0.4s ease;
+      pointer-events: none;
+    }
+
+    .flame-svg {
+      position: relative;
+      z-index: 2;
+      width: 78px;
+      height: 88px;
+      transform-origin: bottom center;
+      transition: transform 0.35s ease, filter 0.35s ease;
+    }
+
+    @keyframes flameFlicker {
+      0%, 100% { transform: scale(1, 1) rotate(-1.5deg); }
+      50% { transform: scale(1.04, 1.08) rotate(1.5deg); }
+    }
+
+    .flame-active .flame-svg {
+      animation: flameFlicker 1.3s ease-in-out infinite;
+    }
+
+    .flame-tier-badge {
+      position: relative;
+      z-index: 3;
+      margin-top: 2px;
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-muted);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .tier-0 .flame-halo { background: #666; opacity: 0.1; }
+    .tier-0 .flame-svg { transform: scale(0.76); filter: grayscale(0.85) opacity(0.55); }
+
+    .tier-1 .flame-halo { background: var(--orange); opacity: 0.45; }
+    .tier-1 .flame-svg { transform: scale(0.95); filter: drop-shadow(0 0 10px rgba(230, 126, 34, 0.6)); }
+    .tier-1 .flame-tier-badge { color: var(--orange); border-color: rgba(230, 126, 34, 0.45); }
+
+    .tier-2 .flame-halo { background: var(--gold); opacity: 0.62; width: 98px; height: 98px; }
+    .tier-2 .flame-svg { transform: scale(1.08); filter: drop-shadow(0 0 15px rgba(241, 196, 15, 0.8)); }
+    .tier-2 .flame-tier-badge { color: var(--gold); border-color: rgba(241, 196, 15, 0.55); }
+
+    .tier-3 .flame-halo { background: #38bdf8; opacity: 0.7; width: 106px; height: 106px; }
+    .tier-3 .flame-svg { transform: scale(1.16); filter: drop-shadow(0 0 18px rgba(56, 189, 248, 0.9)); }
+    .tier-3 .flame-tier-badge { color: #7dd3fc; border-color: rgba(125, 211, 252, 0.55); }
+
+    .tier-4 .flame-halo { background: #ec4899; opacity: 0.78; width: 114px; height: 114px; }
+    .tier-4 .flame-svg { transform: scale(1.24); filter: drop-shadow(0 0 22px rgba(244, 114, 182, 0.95)); }
+    .tier-4 .flame-tier-badge { color: #f9a8d4; border-color: rgba(249, 168, 212, 0.6); }
+
+    .plus-one-badge {
+      position: absolute;
+      top: -6px;
+      right: -18px;
+      z-index: 5;
+      background: linear-gradient(90deg, var(--gold), var(--orange));
+      color: #090909;
+      font-size: 11px;
+      font-weight: 900;
+      padding: 4px 8px;
+      border-radius: 999px;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .plus-one-badge.show {
+      animation: badgePop 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes badgePop {
+      0% { opacity: 0; transform: translateY(10px) scale(0.7); }
+      25% { opacity: 1; transform: translateY(-6px) scale(1.1); }
+      80% { opacity: 1; transform: translateY(-14px) scale(1); }
+      100% { opacity: 0; transform: translateY(-22px) scale(0.95); }
+    }
+
+    @keyframes gotiJump {
+      0%   { transform: scale(1) translateY(0) rotate(0deg); }
+      20%  { transform: scale(1.18, 0.82) translateY(8px) rotate(0deg); }
+      45%  { transform: scale(0.92, 1.15) translateY(-28px) rotate(-8deg); }
+      65%  { transform: scale(0.95, 1.1) translateY(-16px) rotate(8deg); }
+      85%  { transform: scale(1.06, 0.94) translateY(0) rotate(-3deg); }
+      100% { transform: scale(1) translateY(0) rotate(0deg); }
+    }
+
+    .animate-jump {
+      animation: gotiJump 0.85s cubic-bezier(0.28, 0.84, 0.42, 1);
+    }
+
+    .streak-pill {
+      background: linear-gradient(135deg, var(--orange), var(--gold));
+      color: #0a0a0a;
+      padding: 5px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 900;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .streak-count {
+      font-size: 17px;
+    }
+
+    .milestone-box {
+      background: rgba(10, 10, 10, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 10px 12px;
+      width: 100%;
+    }
+
+    .milestone-title {
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--text-muted);
+      margin-bottom: 3px;
+    }
+
+    .milestone-reward {
+      font-size: 12.5px;
+      font-weight: 900;
+      color: var(--gold);
+      line-height: 1.35;
+    }
+
+    .tiers-mini {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      width: 100%;
+      margin-top: 2px;
+    }
+
+    .tier-chip {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 6px 5px;
+      font-size: 10px;
+      color: var(--text-muted);
+      line-height: 1.25;
+    }
+
+    .tier-chip.done {
+      border-color: rgba(241, 196, 15, 0.45);
+      background: rgba(241, 196, 15, 0.1);
+      color: var(--gold);
+      font-weight: 800;
+    }
+
+    .action-btn {
+      width: 100%;
+      padding: 12px;
+      border-radius: 12px;
+      border: none;
+      font-size: 12.5px;
+      font-weight: 900;
+      cursor: pointer;
+      letter-spacing: 0.4px;
+      background: linear-gradient(90deg, var(--red), var(--orange));
+      color: #fff;
+    }
+
+    .btn-secondary {
+      background: var(--bg-elevated);
+      border: 1px solid rgba(241, 196, 15, 0.35);
+      color: var(--gold);
+    }
+
+    .info-strip {
+      background: linear-gradient(90deg, rgba(192, 57, 43, 0.14), rgba(230, 126, 34, 0.12));
+      border: 1px solid rgba(241, 196, 15, 0.22);
+      border-radius: 14px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .info-strip-title {
+      font-size: 11.5px;
+      font-weight: 800;
+      color: var(--gold);
+      margin-bottom: 2px;
+    }
+
+    .info-strip-text {
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.35;
+    }
+
+    .info-strip-text strong {
+      color: var(--text-main);
+    }
+
+    .info-pill {
+      font-size: 10px;
+      font-weight: 900;
+      color: var(--gold);
+      background: rgba(241, 196, 15, 0.12);
+      border: 1px solid rgba(241, 196, 15, 0.32);
+      padding: 5px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .quick-section {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .quick-header {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--text-muted);
+      font-weight: 800;
+    }
+
+    .quick-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .quick-link {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 10px 12px;
+      text-decoration: none;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .quick-link.highlight {
+      background: linear-gradient(90deg, rgba(241, 196, 15, 0.12), rgba(230, 126, 34, 0.08));
+      border-color: rgba(241, 196, 15, 0.38);
+    }
+
+    .quick-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: var(--bg-elevated);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .quick-icon svg {
+      width: 17px;
+      height: 17px;
+      display: block;
+    }
+
+    .quick-text {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .quick-title {
+      font-size: 12px;
+      font-weight: 800;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .quick-sub {
+      font-size: 10.5px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* SECCIÓN MENÚ */
+    .menu-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .menu-tabs {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+
+    .menu-tab-btn {
+      background: var(--bg-card);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 7px 12px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .menu-tab-btn.active {
+      background: linear-gradient(90deg, var(--red), var(--orange));
+      color: #fff;
+      border-color: rgba(241, 196, 15, 0.6);
+    }
+
+    .menu-frame {
+      background: var(--bg-card);
+      border: 1px solid rgba(241, 196, 15, 0.25);
+      border-radius: 16px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .menu-frame img {
+      width: 100%;
+      max-height: 62dvh;
+      object-fit: contain;
+      border-radius: 12px;
+      display: block;
+      background: #0d0d0d;
+    }
+
+    .menu-caption {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    .branches-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .section-title {
+      font-size: 16px;
+      font-weight: 900;
+    }
+
+    .branch-card {
+      background: linear-gradient(155deg, #171717, #111111);
+      border: 1px solid rgba(241, 196, 15, 0.25);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .branch-badge {
+      display: inline-block;
+      width: fit-content;
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: 0.6px;
+      color: var(--gold);
+      background: rgba(241, 196, 15, 0.14);
+      border: 1px solid rgba(241, 196, 15, 0.3);
+      padding: 4px 8px;
+      border-radius: 6px;
+    }
+
+    .branch-name {
+      font-size: 16px;
+      font-weight: 900;
+    }
+
+    .branch-detail {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.55;
+    }
+
+    .branch-detail strong {
+      color: var(--text-main);
+    }
+
+    .branch-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 4px;
+    }
+
+    .link-btn {
+      text-align: center;
+      text-decoration: none;
+      padding: 11px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .btn-maps {
+      background: var(--bg-elevated);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+    }
+
+    .btn-wa {
+      background: linear-gradient(90deg, var(--orange), var(--gold));
+      color: #0a0a0a;
+    }
+
+    .bottom-nav {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background: var(--bg-card);
+      border-top: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .nav-btn {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      padding: 13px 6px;
+      font-size: 11.5px;
+      font-weight: 800;
+      cursor: pointer;
+      letter-spacing: 0.4px;
+    }
+
+    .nav-btn.active {
+      color: var(--gold);
+      box-shadow: inset 0 2px 0 var(--orange);
+    }
+
+    /* MODAL CAJA / STAFF */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.88);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 150;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 360px;
+      background: var(--bg-elevated);
+      border: 1px solid rgba(241, 196, 15, 0.3);
+      border-radius: 18px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .modal h3 {
+      font-size: 16px;
+      font-weight: 900;
+      color: var(--gold);
+    }
+
+    .modal p {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    .staff-input {
+      width: 100%;
+      padding: 11px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-main);
+      color: var(--text-main);
+      font-size: 14px;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .staff-input:focus {
+      outline: none;
+      border-color: var(--gold);
+    }
+
+    .modal-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .btn-cancel {
+      background: var(--bg-card);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      padding: 10px;
+      border-radius: 10px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <!-- PANTALLA DE INGRESO POR WHATSAPP -->
+  <section class="unlock-screen" id="unlockScreen">
+    <div class="unlock-ring">
+      <div class="unlock-logo-wrap" id="unlockLogoWrap">
+        <img src="logo_st.jpeg" alt="Snacks Tumbados" onerror="handleImageFallback(this, 'unlockLogoWrap', 'ST')" />
+      </div>
+    </div>
+    <div class="unlock-kicker">Pase VIP • Tepic</div>
+    <h1 class="unlock-title">SNACKS TUMBADOS</h1>
+    <div class="unlock-sub">Consulta tu Tarjeta VIP</div>
+
+    <div class="login-box">
+      <input type="text" class="vip-input" id="clientNameInput" placeholder="Tu nombre o apodo" maxlength="25" />
+      <input type="tel" inputmode="numeric" class="vip-input" id="clientPhoneInput" placeholder="Tu WhatsApp (10 dígitos)" maxlength="10" />
+    </div>
+
+    <button class="unlock-btn" id="unlockBtn">
+      <span id="unlockBtnText">VER MI TARJETA VIP</span>
+    </button>
+    <div id="loginError" style="color: #e74c3c; font-size: 12px; font-weight: 700; margin-top: 10px; min-height: 16px;"></div>
+
+    <button class="staff-direct-link" id="openStaffFromLogin">Acceso Caja / Pedidos (Staff)</button>
+  </section>
+
+  <!-- APLICACIÓN PRINCIPAL -->
+  <div class="app" id="mainApp">
+    <header class="header">
+      <div class="brand">
+        <div class="brand-badge" id="headerBadgeWrap">
+          <img src="logo_st.jpeg" alt="Logo Snacks Tumbados" onerror="handleImageFallback(this, 'headerBadgeWrap', 'ST')" />
+        </div>
+        <div>
+          <div class="brand-title">SNACKS TUMBADOS</div>
+          <div class="brand-sub" id="userGreeting">Cliente VIP • Tepic</div>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button class="staff-btn" id="switchUserBtn">NÚMERO</button>
+        <button class="staff-btn" id="openStaffBtn">CAJA</button>
+      </div>
+    </header>
+
+    <main class="content">
+      <!-- VISTA 1: TARJETA DE RACHA -->
+      <section class="view active" id="view-vip">
+        <div class="vip-card" id="vipCard">
+          <div class="streak-header">
+            <span class="streak-label">Racha Acumulada</span>
+            <div class="streak-pill">
+              <span>🔥</span>
+              <span class="streak-count" id="streakCounter">0</span>
+              <span>sellos</span>
+            </div>
+          </div>
+
+          <div class="flame-stage tier-0" id="flameStage">
+            <span class="plus-one-badge" id="plusOneBadge">+1 SELLO 🔥</span>
+            <div class="flame-halo"></div>
+            <svg class="flame-svg" id="flameSvg" viewBox="0 0 100 115" fill="none">
+              <defs>
+                <linearGradient id="flameGrad" x1="50" y1="8" x2="50" y2="108" gradientUnits="userSpaceOnUse">
+                  <stop id="flameStop1" offset="0%" stop-color="#f1c40f" />
+                  <stop id="flameStop2" offset="55%" stop-color="#e67e22" />
+                  <stop id="flameStop3" offset="100%" stop-color="#c0392b" />
+                </linearGradient>
+                <linearGradient id="flameCoreGrad" x1="50" y1="42" x2="50" y2="102" gradientUnits="userSpaceOnUse">
+                  <stop id="coreStop1" offset="0%" stop-color="#fff8d6" />
+                  <stop id="coreStop2" offset="100%" stop-color="#f1c40f" />
+                </linearGradient>
+              </defs>
+              <path d="M50 8C50 8 78 34 78 63C78 82 65 98 50 104C35 98 22 82 22 63C22 46 32 34 38 27C37 37 42 42 46 42C42 27 50 8 50 8Z" fill="url(#flameGrad)" />
+              <path d="M50 48C50 48 63 62 63 76C63 86 57 94 50 97C43 94 37 86 37 76C37 66 44 58 50 48Z" fill="url(#flameCoreGrad)" />
+            </svg>
+            <span class="flame-tier-badge" id="flameTierLabel">CHISPA • 0 SELLOS</span>
+          </div>
+
+          <div class="milestone-box">
+            <div class="milestone-title">Próxima Meta</div>
+            <div class="milestone-reward" id="milestoneText">Cargando meta...</div>
+          </div>
+
+          <div class="tiers-mini" id="tiersMini">
+            <div class="tier-chip" id="chip10"><strong>10 sellos</strong><br>Elote o vaso chico</div>
+            <div class="tier-chip" id="chip20"><strong>20 sellos</strong><br>Bebida 16 oz</div>
+            <div class="tier-chip" id="chip30"><strong>30 sellos</strong><br>Charola a elegir</div>
+          </div>
+
+          <button class="action-btn btn-secondary" id="refreshCardBtn">
+            ACTUALIZAR MIS PUNTOS
+          </button>
+        </div>
+
+        <div class="info-strip">
+          <div>
+            <div class="info-strip-title">Válido en mostrador y pedidos</div>
+            <div class="info-strip-text">Compra mínima: <strong>$100</strong>. 1 sello por día vinculada a tu WhatsApp.</div>
+          </div>
+          <span class="info-pill">MÍN. $100</span>
+        </div>
+
+        <div class="quick-section">
+          <div class="quick-header">Redes y Reseñas</div>
+          <div class="quick-grid" id="quickLinks"></div>
+        </div>
+      </section>
+
+      <!-- VISTA 2: MENÚ -->
+      <section class="view" id="view-menu">
+        <div class="menu-wrap">
+          <div class="section-title">Menú Snacks Tumbados</div>
+          <div class="menu-tabs" id="menuTabs"></div>
+          <div class="menu-frame">
+            <img id="menuActiveImg" src="menu1.png" alt="Menú 1" />
+            <p class="menu-caption" id="menuCaption">Página 1 del menú • Compra mínima $100 para sumar sello</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- VISTA 3: SUCURSALES -->
+      <section class="view" id="view-branches">
+        <div class="branches-wrap">
+          <div class="section-title">Sucursales</div>
+          <div id="branchesList"></div>
+        </div>
+      </section>
+    </main>
+
+    <nav class="bottom-nav">
+      <button class="nav-btn active" data-target="view-vip">TARJETA VIP</button>
+      <button class="nav-btn" data-target="view-menu">MENÚ</button>
+      <button class="nav-btn" data-target="view-branches">SUCURSALES</button>
+    </nav>
+  </div>
+
+  <!-- MODAL DE CAJA / PEDIDOS (STAFF) -->
+  <div class="modal-backdrop" id="staffModal">
+    <div class="modal">
+      <h3>Panel Caja / Pedidos</h3>
+      <p>Acredita visita a compras de mínimo $100 (mostrador o pedido por WhatsApp).</p>
+      <input type="password" inputmode="numeric" maxlength="6" class="staff-input" id="staffKeyInput" placeholder="Clave de Staff" />
+      <input type="tel" inputmode="numeric" maxlength="10" class="staff-input" id="targetPhoneInput" placeholder="WhatsApp del cliente (10 dígitos)" />
+      <input type="text" maxlength="25" class="staff-input" id="targetNameInput" placeholder="Nombre del cliente (opcional)" />
+      <div id="staffFeedback" style="font-size: 12px; font-weight: 800; text-align: center; min-height: 18px; color: var(--gold);"></div>
+      <button class="action-btn" id="creditVisitBtn">+1 VISITA AL CLIENTE</button>
+      <div class="modal-row">
+        <button class="btn-cancel" id="closeStaffBtn">Cerrar</button>
+        <button class="btn-cancel" style="color: var(--gold); border-color: rgba(241, 196, 15, 0.3);" id="redeemRewardBtn">Canjear 10 pts</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://qguszhldekdduyxaunct.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_SEWmXhAmB1vE6O3cG_OS4A_M3yt0lBg";
+
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    function handleImageFallback(imgEl, containerId, label) {
+      const container = document.getElementById(containerId);
+      if (!container) return;
+      imgEl.remove();
+      const span = document.createElement("span");
+      span.className = "img-fallback";
+      span.textContent = label;
+      container.appendChild(span);
+    }
+
+    const CONFIG = {
+      menuPages: [
+        { label: "Menú 1", file: "menu1.png" },
+        { label: "Menú 2", file: "menu2.png" },
+        { label: "Menú 3", file: "menu3.png" },
+        { label: "Menú 4", file: "menu4.png" },
+        { label: "Menú 5", file: "nombre5.png" }
+      ],
+      links: [
+        {
+          iconKey: "google",
+          title: "Reseña Gobernadores",
+          sub: "Google ★★★★★",
+          url: "https://g.page/r/CX7XvC5Z0nZnEBM/review",
+          highlight: true
+        },
+        {
+          iconKey: "google",
+          title: "Reseña Cantera",
+          sub: "Google ★★★★★",
+          url: "https://g.page/r/CUiU0GyRZPS4EBM/review",
+          highlight: true
+        },
+        {
+          iconKey: "whatsapp",
+          title: "WhatsApp",
+          sub: "311 346 7913",
+          url: "https://wa.me/523113467913?text=Hola%2C%20vengo%20de%20mi%20Tarjeta%20VIP%20de%20Snacks%20Tumbados",
+          highlight: false
+        },
+        {
+          iconKey: "instagram",
+          title: "Instagram",
+          sub: "@snackstumbados.st",
+          url: "https://www.instagram.com/snackstumbados.st/",
+          highlight: false
+        },
+        {
+          iconKey: "tiktok",
+          title: "TikTok",
+          sub: "@snackstumbados.st",
+          url: "https://www.tiktok.com/@snackstumbados.st?is_from_webapp=1&sender_device=pc",
+          highlight: false
+        },
+        {
+          iconKey: "facebook",
+          title: "Facebook",
+          sub: "Snacks Tumbados",
+          url: "https://www.facebook.com/profile.php?id=61590685954203&locale=es_LA",
+          highlight: false
+        }
+      ],
+      branches: [
+        {
+          tag: "SUCURSAL PRINCIPAL",
+          name: "Snacks Tumbados — Gobernadores",
+          address: "Blvd. Gobernadores 160A, Col. Comerciantes, 63175 Tepic, Nay.",
+          hours: "Abre a partir de las 2:00 p.m.",
+          phone: "311 346 7913",
+          mapsUrl: "https://www.google.com/maps/search/?api=1&query=Snacks+Tumbados+Blvd+Gobernadores+160A+Tepic",
+          waUrl: "https://wa.me/523113467913?text=Hola%2C%20quiero%20informes%20de%20Snacks%20Tumbados"
+        },
+        {
+          tag: "NUEVA SUCURSAL",
+          name: "Snacks Tumbados — Sucursal Cantera",
+          description: "Snacks Tumbados — Sucursal Cantera llega con todo el sabor de calle y actitud tumbada hasta la zona de La Cantera en Tepic. Disfruta enteros, vasos y snacks preparados al momento. Pasa por tu antojo, suma sellos en tu Tarjeta VIP y vive la experiencia Snacks Tumbados.",
+          address: "Plaza La Cantera, Tepic, Nay.",
+          hours: "5:00 p.m. a 9:30 p.m.",
+          phone: "311 346 7913",
+          mapsUrl: "https://www.google.com/maps/search/?api=1&query=Plaza+La+Cantera+Tepic+Nayarit",
+          waUrl: "https://wa.me/523113467913?text=Hola%2C%20quiero%20informes%20de%20Snacks%20Tumbados%20Cantera"
+        }
+      ]
+    };
+
+    const SAVED_PHONE_KEY = "st_vip_phone";
+    const SAVED_NAME_KEY = "st_vip_name";
+
+    let currentPhone = localStorage.getItem(SAVED_PHONE_KEY) || "";
+    let currentName = localStorage.getItem(SAVED_NAME_KEY) || "";
+    let streak = 0;
+
+    const unlockScreen = document.getElementById("unlockScreen");
+    const unlockBtn = document.getElementById("unlockBtn");
+    const unlockBtnText = document.getElementById("unlockBtnText");
+    const mainApp = document.getElementById("mainApp");
+    const clientNameInput = document.getElementById("clientNameInput");
+    const clientPhoneInput = document.getElementById("clientPhoneInput");
+    const loginError = document.getElementById("loginError");
+    const userGreeting = document.getElementById("userGreeting");
+
+    const streakCounter = document.getElementById("streakCounter");
+    const milestoneText = document.getElementById("milestoneText");
+    const flameStage = document.getElementById("flameStage");
+    const flameTierLabel = document.getElementById("flameTierLabel");
+    const flameStop1 = document.getElementById("flameStop1");
+    const flameStop2 = document.getElementById("flameStop2");
+    const flameStop3 = document.getElementById("flameStop3");
+    const plusOneBadge = document.getElementById("plusOneBadge");
+
+    if (currentPhone) {
+      clientPhoneInput.value = currentPhone;
+      clientNameInput.value = currentName;
+    }
+
+    async function loadClientFromCloud(phone, name, celebrateIfIncreased = false) {
+      unlockBtn.disabled = true;
+      unlockBtnText.textContent = "CARGANDO TARJETA...";
+      loginError.textContent = "";
+
+      const { data, error } = await db.rpc("obtener_o_crear_cliente", {
+        p_tel: phone,
+        p_nombre: name || "Cliente VIP"
+      });
+
+      unlockBtn.disabled = false;
+      unlockBtnText.textContent = "VER MI TARJETA VIP";
+
+      if (error || !data) {
+        loginError.textContent = error ? `${error.code || ""} ${error.message}` : "Sin datos";
+        return;
+      }
+
+      const previousStreak = streak;
+      currentPhone = data.telefono;
+      currentName = data.nombre;
+      streak = data.visitas || 0;
+
+      localStorage.setItem(SAVED_PHONE_KEY, currentPhone);
+      localStorage.setItem(SAVED_NAME_KEY, currentName);
+
+      userGreeting.textContent = `${currentName} • ${currentPhone}`;
+      updateView();
+
+      unlockScreen.classList.add("unlocked");
+      mainApp.classList.add("revealed");
+
+      if (celebrateIfIncreased && streak > previousStreak) {
+        triggerCelebration();
+      }
+    }
+
+    unlockBtn.addEventListener("click", () => {
+      const cleanPhone = clientPhoneInput.value.replace(/\D/g, "");
+      const cleanName = clientNameInput.value.trim() || "Cliente VIP";
+
+      if (cleanPhone.length !== 10) {
+        loginError.textContent = "Ingresa un número de WhatsApp válido a 10 dígitos.";
+        return;
+      }
+
+      loadClientFromCloud(cleanPhone, cleanName, false);
+    });
+
+    document.getElementById("refreshCardBtn").addEventListener("click", async () => {
+      const btn = document.getElementById("refreshCardBtn");
+      btn.disabled = true;
+      btn.textContent = "ACTUALIZANDO...";
+      if (currentPhone) {
+        await loadClientFromCloud(currentPhone, currentName, true);
+      }
+      btn.disabled = false;
+      btn.textContent = "ACTUALIZAR MIS PUNTOS";
+      openStaffModal();
+      staffKeyInput.focus();
+    });
+
+    document.getElementById("switchUserBtn").addEventListener("click", () => {
+      unlockScreen.classList.remove("unlocked");
+      mainApp.classList.remove("revealed");
+    });
+
+    function triggerCelebration() {
+      flameStage.classList.remove("animate-jump");
+      void flameStage.offsetWidth;
+      flameStage.classList.add("animate-jump");
+
+      if (plusOneBadge) {
+        plusOneBadge.classList.remove("show");
+        void plusOneBadge.offsetWidth;
+        plusOneBadge.classList.add("show");
+      }
+
+      if (typeof confetti === "function") {
+        confetti({
+          particleCount: 80,
+          spread: 70,
+          origin: { y: 0.6 },
+          colors: ['#f1c40f', '#e67e22', '#c0392b', '#ffffff']
+        });
+      }
+    }
+
+    function applyFlameEvolution(count) {
+      flameStage.classList.remove("tier-0", "tier-1", "tier-2", "tier-3", "tier-4", "flame-active");
+
+      if (count <= 0) {
+        flameStage.classList.add("tier-0");
+        flameTierLabel.textContent = "CHISPA • 0 SELLOS";
+        flameStop1.setAttribute("stop-color", "#9ca3af");
+        flameStop2.setAttribute("stop-color", "#6b7280");
+        flameStop3.setAttribute("stop-color", "#374151");
+      } else if (count < 10) {
+        flameStage.classList.add("tier-1", "flame-active");
+        flameTierLabel.textContent = `LLAMA ENCENDIDA • ${count} SELLOS`;
+        flameStop1.setAttribute("stop-color", "#f1c40f");
+        flameStop2.setAttribute("stop-color", "#e67e22");
+        flameStop3.setAttribute("stop-color", "#c0392b");
+      } else if (count < 20) {
+        flameStage.classList.add("tier-2", "flame-active");
+        flameTierLabel.textContent = `FUEGO DORADO • ${count} SELLOS`;
+        flameStop1.setAttribute("stop-color", "#fff3a1");
+        flameStop2.setAttribute("stop-color", "#f1c40f");
+        flameStop3.setAttribute("stop-color", "#e67e22");
+      } else if (count < 30) {
+        flameStage.classList.add("tier-3", "flame-active");
+        flameTierLabel.textContent = `LLAMA AZUL • ${count} SELLOS`;
+        flameStop1.setAttribute("stop-color", "#e0f2fe");
+        flameStop2.setAttribute("stop-color", "#38bdf8");
+        flameStop3.setAttribute("stop-color", "#0284c7");
+      } else {
+        flameStage.classList.add("tier-4", "flame-active");
+        flameTierLabel.textContent = `LLAMA SUPREMA • ${count} SELLOS`;
+        flameStop1.setAttribute("stop-color", "#fdf2f8");
+        flameStop2.setAttribute("stop-color", "#f472b6");
+        flameStop3.setAttribute("stop-color", "#c026d3");
+      }
+    }
+
+    function updateView() {
+      streakCounter.textContent = streak;
+      applyFlameEvolution(streak);
+
+      document.getElementById("chip10").classList.toggle("done", streak >= 10);
+      document.getElementById("chip20").classList.toggle("done", streak >= 20);
+      document.getElementById("chip30").classList.toggle("done", streak >= 30);
+
+      if (streak < 10) {
+        const needed = 10 - streak;
+        milestoneText.innerHTML = `Faltan <strong>${needed} sello${needed > 1 ? 's' : ''}</strong> para: Elote entero o vaso chico con crema y queso`;
+      } else if (streak < 20) {
+        const needed = 20 - streak;
+        milestoneText.innerHTML = `Meta de 10 sellos lista. Faltan <strong>${needed} sello${needed > 1 ? 's' : ''}</strong> para: Bebida a elegir de 16 oz`;
+      } else if (streak < 30) {
+        const needed = 30 - streak;
+        milestoneText.innerHTML = `Meta de 20 sellos lista. Faltan <strong>${needed} sello${needed > 1 ? 's' : ''}</strong> para: Una charola a elegir`;
+      } else {
+        milestoneText.innerHTML = `🎉 ¡Nivel máximo de 30 sellos alcanzado! Muestra tu tarjeta en caja para reclamar tu charola a elegir.`;
+      }
+    }
+
+    // PANEL DE CAJA / STAFF
+    const staffModal = document.getElementById("staffModal");
+    const staffKeyInput = document.getElementById("staffKeyInput");
+    const targetPhoneInput = document.getElementById("targetPhoneInput");
+    const targetNameInput = document.getElementById("targetNameInput");
+    const staffFeedback = document.getElementById("staffFeedback");
+
+    function openStaffModal() {
+      staffFeedback.textContent = "";
+      targetPhoneInput.value = currentPhone || "";
+      targetNameInput.value = "";
+      staffModal.classList.add("open");
+    }
+
+    document.getElementById("openStaffBtn").addEventListener("click", openStaffModal);
+    document.getElementById("openStaffFromLogin").addEventListener("click", openStaffModal);
+    document.getElementById("closeStaffBtn").addEventListener("click", () => {
+      staffModal.classList.remove("open");
+    });
+
+    document.getElementById("creditVisitBtn").addEventListener("click", async () => {
+      const clave = staffKeyInput.value.trim();
+      const tel = targetPhoneInput.value.replace(/\D/g, "");
+      const nom = targetNameInput.value.trim();
+
+      if (!clave) {
+        staffFeedback.style.color = "#e74c3c";
+        staffFeedback.textContent = "Escribe la clave de staff.";
+        return;
+      }
+      if (tel.length !== 10) {
+        staffFeedback.style.color = "#e74c3c";
+        staffFeedback.textContent = "El WhatsApp del cliente debe tener 10 dígitos.";
+        return;
+      }
+
+      staffFeedback.style.color = "var(--gold)";
+      staffFeedback.textContent = "Procesando...";
+
+      const { data, error } = await db.rpc("acreditar_visita_staff", {
+        p_tel: tel,
+        p_nombre: nom,
+        p_clave_staff: clave
+      });
+
+      if (error || !data) {
+        staffFeedback.style.color = "#e74c3c";
+        staffFeedback.textContent = "Error de conexión con Supabase.";
+        return;
+      }
+
+      if (!data.ok) {
+        staffFeedback.style.color = "#e74c3c";
+        staffFeedback.textContent = data.mensaje;
+        return;
+      }
+
+      staffFeedback.style.color = "#2ecc71";
+      staffFeedback.textContent = `${data.mensaje} (Total: ${data.visitas})`;
+      targetPhoneInput.value = "";
+      targetNameInput.value = "";
+
+      if (tel === currentPhone) {
+        streak = data.visitas;
+        updateView();
+        triggerCelebration();
+      }
+    });
+
+    document.getElementById("redeemRewardBtn").addEventListener("click", async () => {
+      const clave = staffKeyInput.value.trim();
+      const tel = targetPhoneInput.value.replace(/\D/g, "");
+
+      if (!clave || tel.length !== 10) {
+        staffFeedback.style.color = "#e74c3c";
+        staffFeedback.textContent = "Ingresa clave de staff y WhatsApp de 10 dígitos.";
+        return;
+      }
+
+      const { data, error } = await db.rpc("canjear_premio_staff", {
+        p_tel: tel,
+        p_clave_staff: clave
+      });
+
+      if (error || !data) {
+        staffFeedback.style.color = "#e74c3c";
+        staffFeedback.textContent = "Error de conexión.";
+        return;
+      }
+
+      staffFeedback.style.color = data.ok ? "#2ecc71" : "#e74c3c";
+      staffFeedback.textContent = data.mensaje;
+
+      if (data.ok && tel === currentPhone) {
+        streak = data.visitas;
+        updateView();
+      }
+    });
+
+    function getSocialIcon(key) {
+      const icons = {
+        google: `<svg viewBox="0 0 24 24" fill="none"><path d="M21.35 11.1h-9.17v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27 3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10 5.35 0 9.25-3.67 9.25-9.09 0-1.15-.15-1.81-.15-1.81Z" fill="#f1c40f"/></svg>`,
+        whatsapp: `<svg viewBox="0 0 24 24" fill="none"><path d="M12 2a10 10 0 0 0-8.66 15L2 22l5.15-1.35A10 10 0 1 0 12 2Zm5.2 14.15c-.22.62-1.3 1.18-1.8 1.25-.46.07-1.05.1-1.7-.1-.4-.13-.9-.3-1.54-.58-2.7-1.17-4.46-3.92-4.6-4.1-.13-.18-1.1-1.46-1.1-2.79 0-1.33.7-1.98.95-2.25.25-.27.54-.34.72-.34h.52c.17 0 .4-.06.62.47.23.55.78 1.9.85 2.04.07.14.12.3.02.48-.1.18-.15.3-.3.46-.15.16-.31.36-.45.48-.15.14-.3.29-.13.58.17.28.76 1.25 1.63 2.02 1.12 1 2.06 1.31 2.35 1.46.29.14.46.12.63-.07.17-.19.73-.85.93-1.14.2-.29.39-.24.66-.14.27.1 1.72.81 2.01.96.3.15.5.22.57.34.07.12.07.7-.15 1.32Z" fill="#25d366"/></svg>`,
+        instagram: `<svg viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="18" height="18" rx="5" stroke="#e67e22" stroke-width="2.2"/><circle cx="12" cy="12" r="4" stroke="#f1c40f" stroke-width="2.2"/><circle cx="17.5" cy="6.5" r="1.3" fill="#f1c40f"/></svg>`,
+        tiktok: `<svg viewBox="0 0 24 24" fill="none"><path d="M15.5 3v10.2a3.8 3.8 0 1 1-3.8-3.8c.35 0 .68.05 1 .14V6.6a6.8 6.8 0 1 0 5.8 6.7V8.4c1.1.8 2.45 1.28 3.9 1.3V6.8c-1.8-.1-3.25-1.5-3.9-3.8h-3Z" fill="#f5f5f5"/></svg>`,
+        facebook: `<svg viewBox="0 0 24 24" fill="none"><path d="M14.5 13.5h2.2l.9-3.5h-3.1V8.2c0-.9.3-1.7 1.6-1.7h1.6V3.5c-.3 0-1.2-.1-2.3-.1-2.3 0-3.8 1.4-3.8 4V10H8v3.5h2.5V21h4v-7.5Z" fill="#3b82f6"/></svg>`
+      };
+      return icons[key] || icons.google;
+    }
+
+    function renderQuickLinks() {
+      const container = document.getElementById("quickLinks");
+      container.innerHTML = CONFIG.links.map(l => `
+        <a class="quick-link ${l.highlight ? "highlight" : ""}" href="${l.url}" target="_blank" rel="noopener">
+          <div class="quick-icon">${getSocialIcon(l.iconKey)}</div>
+          <div class="quick-text">
+            <span class="quick-title">${l.title}</span>
+            <span class="quick-sub">${l.sub}</span>
+          </div>
+        </a>
+      `).join("");
+    }
+
+    function renderMenu() {
+      const tabsContainer = document.getElementById("menuTabs");
+      const activeImg = document.getElementById("menuActiveImg");
+      const captionEl = document.getElementById("menuCaption");
+
+      tabsContainer.innerHTML = CONFIG.menuPages.map((page, idx) => `
+        <button class="menu-tab-btn ${idx === 0 ? "active" : ""}" data-menu-idx="${idx}">${page.label}</button>
+      `).join("");
+
+      function selectPage(idx) {
+        const page = CONFIG.menuPages[idx] || CONFIG.menuPages[0];
+        activeImg.src = page.file;
+        activeImg.alt = page.label;
+        captionEl.textContent = `${page.label} • Compra mínima $100 para sumar sello`;
+        tabsContainer.querySelectorAll(".menu-tab-btn").forEach((btn, bIdx) => {
+          btn.classList.toggle("active", bIdx === idx);
+        });
+      }
+
+      tabsContainer.querySelectorAll(".menu-tab-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          selectPage(Number(btn.dataset.menuIdx));
+        });
+      });
+
+      selectPage(0);
+    }
+
+    function renderBranches() {
+      const container = document.getElementById("branchesList");
+      container.innerHTML = CONFIG.branches.map(b => `
+        <div class="branch-card">
+          <span class="branch-badge">${b.tag}</span>
+          <div class="branch-name">${b.name}</div>
+          ${b.description ? `<p class="branch-detail">${b.description}</p>` : ""}
+          <div class="branch-detail">
+            <strong>Dirección:</strong> ${b.address}<br>
+            <strong>Horario:</strong> ${b.hours}<br>
+            <strong>Tel:</strong> ${b.phone}
+          </div>
+          <div class="branch-actions">
+            <a class="link-btn btn-maps" href="${b.mapsUrl}" target="_blank" rel="noopener">Cómo llegar</a>
+            <a class="link-btn btn-wa" href="${b.waUrl}" target="_blank" rel="noopener">WhatsApp</a>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    document.querySelectorAll(".nav-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById(btn.dataset.target).classList.add("active");
+      });
+    });
+
+    renderQuickLinks();
+    renderMenu();
+    renderBranches();
+    updateView();
+  </script>
+</body>
+</html>
