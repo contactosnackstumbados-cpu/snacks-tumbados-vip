@@ -1397,7 +1397,7 @@
         .from("configuracion_vip")
         .select("*")
         .eq("id", 1)
-        .single();
+        .maybeSingle();
 
       if (!error && data) {
         LIVE_SITE = { ...LIVE_SITE, ...data };
